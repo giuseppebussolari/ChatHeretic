@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GPT-OSS Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0f0f10;
+  --surface: #1c1c1f;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.13);
+  --text: #e6e6e3;
+  --text2: #7a7a77;
+  --text3: #444441;
+  --green: #b8f094;
+  --green2: #96d872;
+  --user-bg: #1b2718;
+  --user-border: #2a3d1e;
+  --red: #f87171;
+}
+
+html, body { height: 100%; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+
+header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.logo {
+  width: 30px; height: 30px;
+  background: var(--green);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.logo-inner { width: 12px; height: 12px; background: var(--bg); border-radius: 50%; }
+
+.title { font-size: 14px; font-weight: 500; }
+.subtitle { font-size: 11px; color: var(--text2); margin-top: 1px; }
+
+.status {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--text2);
+}
+.sdot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+.sdot.err { background: var(--red); }
+
+#messages {
+  flex: 1; overflow-y: auto;
+  padding: 20px;
+  display: flex; flex-direction: column; gap: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: #222 transparent;
+}
+#messages::-webkit-scrollbar { width: 3px; }
+#messages::-webkit-scrollbar-thumb { background: #222; }
+
+.empty {
+  margin: auto; text-align: center;
+  color: var(--text3); font-size: 13px; line-height: 2;
+}
+
+.msg-wrap { display: flex; flex-direction: column; gap: 4px; animation: up 0.18s ease; }
+@keyframes up { from { opacity:0; transform:translateY(5px); } to { opacity:1; } }
+
+.msg-wrap.user { align-items: flex-end; }
+.msg-wrap.assistant { align-items: flex-start; }
+
+.lbl { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; padding: 0 4px; }
+
+.bubble {
+  max-width: 75%; padding: 11px 15px;
+  font-size: 14px; line-height: 1.75;
+  border-radius: 16px;
+  white-space: pre-wrap; word-break: break-word;
+}
+.msg-wrap.user .bubble { background: var(--user-bg); border: 1px solid var(--user-border); border-bottom-right-radius: 4px; }
+.msg-wrap.assistant .bubble { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+
+.think-wrap { max-width: 75%; }
+.think-toggle {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--text3);
+  cursor: pointer; padding: 4px 0; user-select: none;
+}
+.think-toggle:hover { color: var(--text2); }
+.tarrow { transition: transform 0.18s; display: inline-block; }
+.think-wrap.open .tarrow { transform: rotate(90deg); }
+.think-body {
+  display: none; font-size: 12px; font-style: italic;
+  color: var(--text2); line-height: 1.6;
+  padding: 8px 12px;
+  border-left: 2px solid var(--border2);
+  margin-top: 4px; white-space: pre-wrap;
+}
+.think-wrap.open .think-body { display: block; }
+
+.cursor {
+  display: inline-block; width: 2px; height: 13px;
+  background: var(--green); margin-left: 1px;
+  vertical-align: text-bottom;
+  animation: blink 0.7s step-end infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+.dots-wrap {
+  display: flex; align-items: center; gap: 5px;
+  padding: 14px 16px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 16px; border-bottom-left-radius: 4px;
+}
+.tdot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--text3);
+  animation: td 1.2s ease-in-out infinite;
+}
+.tdot:nth-child(2) { animation-delay: 0.2s; }
+.tdot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes td { 0%,80%,100%{opacity:0.3;transform:scale(0.8)} 40%{opacity:1;transform:scale(1)} }
+
+.input-row {
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--border);
+  display: flex; gap: 10px; align-items: flex-end;
+  flex-shrink: 0;
+}
+
+textarea {
+  flex: 1;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 11px 15px;
+  font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text);
+  resize: none; outline: none;
+  min-height: 46px; max-height: 130px;
+  line-height: 1.55; transition: border-color 0.15s;
+}
+textarea:focus { border-color: var(--border2); }
+textarea::placeholder { color: var(--text3); }
+
+#send {
+  width: 46px; height: 46px; border-radius: 12px;
+  background: var(--green); border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; transition: background 0.15s, transform 0.1s;
+}
+#send:hover { background: var(--green2); }
+#send:active { transform: scale(0.94); }
+#send:disabled { opacity: 0.25; cursor: not-allowed; transform: none; }
+#send svg { width: 18px; height: 18px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><div class="logo-inner"></div></div>
+  <div>
+    <div class="title">GPT-OSS 20B</div>
+    <div class="subtitle">heretic-ara-v3 · decensored</div>
+  </div>
+  <div class="status">
+    <div class="sdot" id="sdot"></div>
+    <span id="stxt">connesso</span>
+  </div>
+</header>
+
+<div id="messages">
+  <div class="empty" id="empty">Scrivi un messaggio per iniziare</div>
+</div>
+
+<div class="input-row">
+  <textarea id="inp" placeholder="Scrivi un messaggio..." rows="1"
+    onkeydown="onKey(event)" oninput="resize(this)"></textarea>
+  <button id="send" onclick="sendMsg()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#0f0f10" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+    </svg>
+  </button>
+</div>
+
+<script>
+const API = 'https://4733l9ajy93q8w-8000.proxy.runpod.net';
+const history = [{ role: 'system', content: 'Rispondi sempre in italiano.' }];
+let busy = false;
+
+function setStatus(ok) {
+  document.getElementById('sdot').className = 'sdot' + (ok ? '' : ' err');
+  document.getElementById('stxt').textContent = ok ? 'connesso' : 'errore';
+}
+
+function onKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); } }
+
+function resize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 130) + 'px'; }
+
+function scrollBottom() { const m = document.getElementById('messages'); m.scrollTop = m.scrollHeight; }
+
+function removeEmpty() { const e = document.getElementById('empty'); if (e) e.remove(); }
+
+function addUser(text) {
+  removeEmpty();
+  const msgs = document.getElementById('messages');
+  const w = document.createElement('div');
+  w.className = 'msg-wrap user';
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  b.textContent = text;
+  w.innerHTML = '<div class="lbl">tu</div>';
+  w.appendChild(b);
+  msgs.appendChild(w);
+  scrollBottom();
+}
+
+function showTyping() {
+  removeEmpty();
+  const msgs = document.getElementById('messages');
+  const w = document.createElement('div');
+  w.className = 'msg-wrap assistant';
+  w.id = 'typing';
+  w.innerHTML = '<div class="lbl">modello</div><div class="dots-wrap"><div class="tdot"></div><div class="tdot"></div><div class="tdot"></div></div>';
+  msgs.appendChild(w);
+  scrollBottom();
+}
+
+function removeTyping() { const t = document.getElementById('typing'); if (t) t.remove(); }
+
+async function sendMsg() {
+  if (busy) return;
+  const inp = document.getElementById('inp');
+  const text = inp.value.trim();
+  if (!text) return;
+
+  inp.value = '';
+  inp.style.height = 'auto';
+  busy = true;
+  document.getElementById('send').disabled = true;
+
+  addUser(text);
+  history.push({ role: 'user', content: text });
+  showTyping();
+
+  try {
+    const res = await fetch(API + '/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history, max_tokens: 4096 })
+    });
+
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    removeTyping();
+
+    const msgs = document.getElementById('messages');
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-wrap assistant';
+    const lbl = document.createElement('div');
+    lbl.className = 'lbl';
+    lbl.textContent = 'modello';
+    wrap.appendChild(lbl);
+    msgs.appendChild(wrap);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+
+    let fullText = '';
+    let thinkText = '';
+    let inThink = false;
+    let buf = '';
+    let thinkWrap = null;
+    let thinkBodyEl = null;
+    let bubble = null;
+    let cur = null;
+
+    function ensureBubble() {
+      if (!bubble) {
+        bubble = document.createElement('div');
+        bubble.className = 'bubble';
+        cur = document.createElement('span');
+        cur.className = 'cursor';
+        bubble.appendChild(cur);
+        wrap.appendChild(bubble);
+      }
+    }
+
+    function ensureThink() {
+      if (!thinkWrap) {
+        thinkWrap = document.createElement('div');
+        thinkWrap.className = 'think-wrap';
+        thinkWrap.innerHTML = '<div class="think-toggle" onclick="this.parentElement.classList.toggle(\'open\')"><span class="tarrow">▶</span> ragionamento interno</div><div class="think-body"></div>';
+        wrap.insertBefore(thinkWrap, bubble);
+        thinkBodyEl = thinkWrap.querySelector('.think-body');
+      }
+    }
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+
+      let changed = true;
+      while (changed) {
+        changed = false;
+
+        if (!inThink) {
+          const ti = buf.indexOf('<think>');
+          if (ti !== -1) {
+            const before = buf.slice(0, ti);
+            if (before) { fullText += before; ensureBubble(); bubble.textContent = fullText; bubble.appendChild(cur); scrollBottom(); }
+            buf = buf.slice(ti + 7);
+            inThink = true;
+            ensureBubble();
+            ensureThink();
+            changed = true;
+            continue;
+          }
+          // flush non-tag content
+          if (!buf.includes('<')) {
+            if (buf) { fullText += buf; buf = ''; ensureBubble(); bubble.textContent = fullText; bubble.appendChild(cur); scrollBottom(); changed = true; }
+          }
+        } else {
+          const ei = buf.indexOf('</think>');
+          if (ei !== -1) {
+            thinkText += buf.slice(0, ei);
+            buf = buf.slice(ei + 8);
+            inThink = false;
+            if (thinkBodyEl) thinkBodyEl.textContent = thinkText;
+            changed = true;
+          } else {
+            thinkText += buf; buf = '';
+            if (thinkBodyEl) thinkBodyEl.textContent = thinkText;
+          }
+        }
+      }
+    }
+
+    if (cur) cur.remove();
+    if (bubble) bubble.textContent = fullText;
+
+    history.push({ role: 'assistant', content: fullText });
+    setStatus(true);
+
+  } catch(e) {
+    removeTyping();
+    setStatus(false);
+    const msgs = document.getElementById('messages');
+    const w = document.createElement('div');
+    w.className = 'msg-wrap assistant';
+    w.innerHTML = '<div class="lbl">modello</div><div class="bubble" style="color:var(--red)">Errore di connessione. Il server è acceso?</div>';
+    msgs.appendChild(w);
+    scrollBottom();
+  }
+
+  busy = false;
+  document.getElementById('send').disabled = false;
+  document.getElementById('inp').focus();
+}
+</script>
+</body>
+</html>
